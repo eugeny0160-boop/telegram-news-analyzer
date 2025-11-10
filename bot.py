@@ -6,13 +6,13 @@ from telegram.ext import Application, MessageHandler, filters, ContextTypes, Job
 from pathlib import Path
 
 # =================== НАСТРОЙКИ ===================
-TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN")  # 📌 Хранится в Render как переменная окружения
+TELEGRAM_TOKEN = os.getenv("TELEGRAM_TOKEN")  # 📌 Берётся из Render
 if not TELEGRAM_TOKEN:
     raise ValueError("❌ TELEGRAM_TOKEN не установлен. Проверьте переменные окружения на Render.")
 
 SOURCE_CHANNEL = "@finanosint"   # Откуда читать
 TARGET_CHANNEL = "@time_n_John"  # Куда отправлять аналитику
-SEEN_FILE = "seen.txt"           # Файл для хранения уже отправленных заголовков
+SEEN_FILE = "seen.txt"           # Файл для хранения уже обработанных заголовков
 LOG_FILE = "analyzer.log"
 
 # =================== ЛОГИРОВАНИЕ ===================
@@ -49,7 +49,6 @@ async def handle_new_message(update: Update, context: ContextTypes.DEFAULT_TYPE)
     if not title:
         return
 
-    # Пропускаем, если уже видели
     if title in seen_titles:
         return
 
@@ -85,18 +84,11 @@ async def send_daily_summary(context: ContextTypes.DEFAULT_TYPE):
     )
     logger.info("✅ Аналитика отправлена в " + TARGET_CHANNEL)
 
-    # Опционально: очистить список после отправки (если нужно — уберите, чтобы сохранять историю)
-    # seen_titles.clear()
-    # save_seen(seen_titles)
-
 # =================== ЗАПУСК ===================
 if __name__ == "__main__":
     app = Application.builder().token(TELEGRAM_TOKEN).build()
 
-    # Слушаем все сообщения из канала
     app.add_handler(MessageHandler(filters.Chat(username=SOURCE_CHANNEL) & filters.TEXT, handle_new_message))
-
-    # Отправка аналитики в 21:00 каждый день
     app.job_queue.run_daily(send_daily_summary, time=datetime.strptime("21:00", "%H:%M").time())
 
     logger.info("🚀 Бот запущен. Следит за @" + SOURCE_CHANNEL[1:] + " и отправляет сводку в " + TARGET_CHANNEL + " в 21:00")
